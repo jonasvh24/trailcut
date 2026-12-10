@@ -5,9 +5,9 @@ const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.we
 const MODEL_URL = new URL("../model/MDV6-yolov10-c.onnx", import.meta.url).href;
 const CATEGORIES = ["animal", "person", "vehicle"];
 const STRIDE = 32;
-// The model was trained at 1280. Without a GPU that is too slow, so the
-// fallback looks at a smaller picture and can miss small or distant animals.
-const LONG_SIDE = { webgpu: 1280, wasm: 960 };
+// The model was trained at 1280. Smaller pictures are faster but at 960 empty
+// night frames scored up to 0.74, so both backends use the full size.
+const LONG_SIDE = 1280;
 
 export async function loadDetector() {
   const ort = await import(ORT_URL);
@@ -45,7 +45,7 @@ export class Detector {
   // Size to decode frames at for a video of the given dimensions: long side at
   // the model's working size, both sides a multiple of the model stride.
   frameSize(width, height) {
-    const scale = LONG_SIDE[this.backend] / Math.max(width, height);
+    const scale = LONG_SIDE / Math.max(width, height);
     const snap = (v) => Math.max(STRIDE, Math.round((v * scale) / STRIDE) * STRIDE);
     return { width: snap(width), height: snap(height) };
   }

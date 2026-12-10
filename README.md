@@ -24,11 +24,12 @@ People and vehicles are dropped unless "Also keep people and vehicles" is ticked
 
 ## Limits
 
-- **Formats:** what the browser can decode: MP4, MOV, WebM, MKV with
-  H.264 / H.265 / VP9 / AV1. Older trail cams that write AVI (MJPEG) are not
-  readable in a browser; convert those first.
+- **Formats:** MP4, MOV, WebM, MKV with H.264 / H.265 / VP9 / AV1 (what the
+  browser decodes), plus trail-cam AVI with Motion-JPEG video and PCM or IMA
+  ADPCM sound (read by Trailcut itself). AVI with other video, such as H.264,
+  is skipped with a message; convert those to MP4 first.
 - **Browser:** a current Chrome, Edge or Safari. Without WebGPU, detection
-  falls back to a slower mode that is less good at small or distant animals.
+  falls back to WebAssembly: same accuracy, several times slower.
 - **Size:** the finished video is built in memory, so very long results
   (well over an hour of kept footage) can run out of memory.
 - **Accuracy:** defaults were tuned on a handful of public clips. Raise the
@@ -52,7 +53,8 @@ npm run test:browser  # end to end in Chrome; needs clips in tests/footage/
 | `js/app.js` | page logic |
 | `js/scan.js`, `js/motion.js`, `js/detector.js` | finding the animals |
 | `js/segments.js` | sightings to time ranges |
-| `js/cutter.js` | cutting and joining |
+| `js/cutter.js` | opening files, cutting and joining |
+| `js/avi.js` | Motion-JPEG AVI reader |
 | `model/` | MegaDetector v6 (YOLOv10-c), ONNX |
 | `vendor/` | [Mediabunny](https://mediabunny.dev) (MPL-2.0) |
 

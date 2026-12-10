@@ -122,7 +122,7 @@ function setProgress(title, percent, message, found) {
 function getDetector() {
   detectorReady ??= loadDetector().then(
     (detector) => ({ detector, note: detector.backend === "wasm"
-      ? "This browser has no WebGPU, so detection ran in a slower, less sharp-eyed mode and may miss small or distant animals. A current Chrome, Edge or Safari does better."
+      ? "This browser has no WebGPU, so detection ran in a slower mode. A current Chrome, Edge or Safari is several times faster."
       : "" }),
     (err) => {
       detectorReady = null; // allow a retry next time
@@ -160,7 +160,7 @@ async function process(files) {
     const settings = scanSettings(Number($("sensitivity").value), $("keep-people").checked);
     const padBefore = Number($("pad-before").value) || 0;
     const padAfter = Number($("pad-after").value) || 0;
-    const withAudio = videos.some((v) => v.audioTrack);
+    const withAudio = videos.some((v) => v.audioSamples);
     const total = videos.reduce((sum, v) => sum + v.duration, 0);
     const segments = [];
     let done = 0; // seconds of source footage fully handled

@@ -80,10 +80,37 @@ try {
     const order = result.clips.map((c) => c.match(/cam\d/)[0]);
     assert.deepEqual(order, [...order].sort());
     assert.deepEqual([...new Set(order)], ["cam1", "cam2", "cam3"]);
+    // The ringtail leaves at ~24s; the empty IR tail after it must not be kept.
+    const ringtailEnd = result.clips.filter((c) => c.includes("cam2")).map((c) => c.match(/to (\d+):(\d+)$/)).map((m) => m[1] * 60 + Number(m[2]));
+    assert.ok(Math.max(...ringtailEnd) <= 28, `ringtail kept until ${Math.max(...ringtailEnd)}s`);
     assert.deepEqual(result.size, [1280, 720]); // the first clip sets the picture size
     const kept = result.summary.match(/Kept (?:(\d+)m )?(\d+)s/);
     assert.ok(Math.abs(result.duration - (Number(kept[1] ?? 0) * 60 + Number(kept[2]))) < 1.5, `${result.duration} vs ${result.summary}`);
     await page.click("#again");
+  });
+
+  await step("trail-cam AVI: Motion-JPEG with ADPCM, PCM or no sound; frames without Huffman tables; H.264 AVI refused", async () => {
+    await page.setInputFiles("#picker", ["avi-weasel-adpcm.avi", "avi-ringtail-nodht.avi", "avi-lynx-pcm.avi", "h264.avi"].map(footage));
+    await page.click("#go");
+    const result = await finished();
+    console.log("   ", result.summary, result.clips, result.notice);
+    assert.equal(result.state, "done", result.detail);
+    assert.match(result.notice, /Skipped h264\.avi: .*Motion-JPEG/);
+    assert.deepEqual([...new Set(result.clips.map((c) => c.match(/avi-(\w+)/)[1]))], ["lynx", "ringtail", "weasel"]);
+    const ringtailEnd = result.clips.filter((c) => c.includes("ringtail")).map((c) => c.match(/to (\d+):(\d+)$/)).map((m) => m[1] * 60 + Number(m[2]));
+    assert.ok(Math.max(...ringtailEnd) <= 28, `ringtail kept until ${Math.max(...ringtailEnd)}s`);
+    assert.deepEqual(result.size, [1920, 1080]); // lynx sorts first
+    const kept = result.summary.match(/Kept (?:(\d+)m )?(\d+)s/);
+    assert.ok(Math.abs(result.duration - (Number(kept[1] ?? 0) * 60 + Number(kept[2]))) < 1.5, `${result.duration} vs ${result.summary}`);
+    if (process.env.SAVE_AVI_RESULT) {
+      const [download] = await Promise.all([page.waitForEvent("download"), page.click("#download")]);
+      await download.saveAs(process.env.SAVE_AVI_RESULT);
+    }
+    await page.click("#again");
+    await page.setInputFiles("#picker", footage("avi-empty.avi"));
+    await page.click("#go");
+    assert.equal((await finished()).state, "empty");
+    await page.click("#again-empty");
   });
 
   await step("footage with no animal produces no video", async () => {
