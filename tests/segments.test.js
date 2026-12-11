@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { needed, scanSettings } from "../js/scan.js";
 import { buildSegments } from "../js/segments.js";
 
 const seg = (start, end) => ({ start, end });
@@ -43,4 +44,13 @@ test("custom padding", () => {
 test("a video with no length gives nothing", () => {
   assert.deepEqual(buildSegments([1], 0), []);
   assert.deepEqual(buildSegments([1], NaN), []);
+});
+
+test("a box needs a high score unless something moved inside it lately", () => {
+  const settings = scanSettings(0.5, false);
+  const box = { x: 0.5, y: 0.5, w: 0.1, h: 0.1 };
+  const gate = (moved) => ({ movedIn: () => moved });
+  assert.equal(needed(box, 30, settings, gate(0.5)), settings.moving);
+  assert.equal(needed(box, 30, settings, gate(0)), settings.certain);
+  assert.ok(settings.moving < settings.certain);
 });

@@ -10,21 +10,43 @@ export const GLOBAL_CHANGE = 0.5;
 // Feed sampled frames in order; `changed` returns the share of pixels that moved.
 export class MotionGate {
   #background = null;
+  #lastMoved = null; // per pixel: time it last changed
+  #width = 0;
+  #height = 0;
 
   // rgba: pixel data of a width x height frame (as from ImageData.data).
-  changed(rgba, width, height) {
+  changed(rgba, width, height, time = 0) {
     const gray = blur(luminance(rgba, width * height), width, height);
     if (!this.#background) {
       this.#background = gray;
+      this.#lastMoved = new Float64Array(gray.length).fill(-Infinity);
+      this.#width = width;
+      this.#height = height;
       return 0;
     }
     const background = this.#background;
-    let moved = 0;
+    const changedNow = [];
     for (let i = 0; i < gray.length; i++) {
-      if (Math.abs(gray[i] - background[i]) > PIXEL_DELTA) moved++;
+      if (Math.abs(gray[i] - background[i]) > PIXEL_DELTA) changedNow.push(i);
       background[i] += BACKGROUND_RATE * (gray[i] - background[i]);
     }
-    return moved / gray.length;
+    const share = changedNow.length / gray.length;
+    // A light switch changes everything; that is not something moving.
+    if (share <= GLOBAL_CHANGE) for (const i of changedNow) this.#lastMoved[i] = time;
+    return share;
+  }
+
+  // Share of the pixels inside box (x, y, w, h as fractions of the frame,
+  // x/y the centre) that changed at or after `since`.
+  movedIn({ x, y, w, h }, since) {
+    if (!this.#lastMoved) return 0;
+    const x0 = Math.max(0, Math.floor((x - w / 2) * this.#width)), x1 = Math.min(this.#width, Math.ceil((x + w / 2) * this.#width));
+    const y0 = Math.max(0, Math.floor((y - h / 2) * this.#height)), y1 = Math.min(this.#height, Math.ceil((y + h / 2) * this.#height));
+    let moved = 0, total = 0;
+    for (let row = y0; row < y1; row++) {
+      for (let col = x0; col < x1; col++, total++) if (this.#lastMoved[row * this.#width + col] >= since) moved++;
+    }
+    return total ? moved / total : 0;
   }
 }
 

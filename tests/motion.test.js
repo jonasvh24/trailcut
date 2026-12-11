@@ -50,3 +50,21 @@ test("something that stays put fades into the background", () => {
   for (let i = 0; i < 80; i++) moved = gate.changed(still, W, H);
   assert.equal(moved, 0);
 });
+
+test("motion is remembered per place, for the box it happened in", () => {
+  const gate = new MotionGate();
+  gate.changed(frame(90), W, H, 0);
+  gate.changed(frame(90, { x: 10, y: 10, size: 10 }), W, H, 1);
+  const moving = { x: 15 / W, y: 15 / H, w: 10 / W, h: 10 / H };
+  const elsewhere = { x: 0.8, y: 0.8, w: 0.1, h: 0.1 };
+  assert.ok(gate.movedIn(moving, 0) > 0.5);
+  assert.equal(gate.movedIn(elsewhere, 0), 0);
+  assert.equal(gate.movedIn(moving, 2), 0, "older than `since` does not count");
+});
+
+test("a light switch does not count as motion anywhere", () => {
+  const gate = new MotionGate();
+  gate.changed(frame(40), W, H, 0);
+  gate.changed(frame(200), W, H, 1);
+  assert.equal(gate.movedIn({ x: 0.5, y: 0.5, w: 1, h: 1 }, 0), 0);
+});

@@ -114,7 +114,8 @@ try {
   });
 
   await step("footage with no animal produces no video", async () => {
-    await page.setInputFiles("#picker", footage("empty.mp4"));
+    // Stumps that look like animals (MegaDetector scores them up to ~0.7) but never move.
+    await page.setInputFiles("#picker", [footage("empty.mp4"), footage("stumps.webm")]);
     await page.click("#go");
     const result = await finished();
     assert.equal(result.state, "empty", result.detail || result.summary);

@@ -50,9 +50,11 @@ export class Detector {
     return { width: snap(width), height: snap(height) };
   }
 
-  // Best score (0-1) per category: { animal, person, vehicle }.
+  // Candidate boxes: [{ category, score, x, y, w, h }], position and size as
+  // fractions of the frame (x, y = centre). Overlapping candidates are not
+  // merged; callers only ask whether any of them qualifies.
   // `frame` is a canvas already at a size from frameSize().
-  async scores(frame) {
+  async detections(frame, minScore = 0.1) {
     const { width, height } = frame;
     if (this.#canvas.width !== width || this.#canvas.height !== height) {
       this.#canvas.width = width;
@@ -73,17 +75,17 @@ export class Detector {
     const tensor = new this.#ort.Tensor("float32", input, [1, 3, height, width]);
     const output = (await session.run({ [session.inputNames[0]]: tensor }))[session.outputNames[0]];
 
-    // Output is [1, 4 box values + one score per category, candidates]. Only
-    // "is there one at all" matters here, so the best score per category is enough.
-    const candidates = output.dims[2];
-    const values = output.data;
-    const best = {};
+    // Output is [1, 4 box values (centre x, centre y, w, h in pixels) + one
+    // score per category, candidates].
+    const n = output.dims[2];
+    const v = output.data;
+    const found = [];
     CATEGORIES.forEach((category, c) => {
-      const from = (4 + c) * candidates;
-      let top = 0;
-      for (let i = from; i < from + candidates; i++) if (values[i] > top) top = values[i];
-      best[category] = top;
+      for (let i = 0; i < n; i++) {
+        const score = v[(4 + c) * n + i];
+        if (score >= minScore) found.push({ category, score, x: v[i] / width, y: v[n + i] / height, w: v[2 * n + i] / width, h: v[3 * n + i] / height });
+      }
     });
-    return best;
+    return found;
   }
 }

@@ -8,20 +8,31 @@ export const SAMPLE_INTERVAL = 0.25; // seconds between looked-at frames
 const HEARTBEAT_SAMPLES = 8; // run the model at least this often regardless of motion
 const HOLD_SAMPLES = 8; // keep running the model this long after the last sighting
 // Something that moves needs less resemblance to an animal to count than
-// something that sits still: rocks and stumps give weak, steady false alarms
-// (up to ~0.45 on the test clips), while a fast animal is blurred and scores
-// low (often 0.2-0.4). Still animals measured 0.65+.
+// something that sits still: stumps and branch stubs score up to ~0.7 for
+// minutes on end, while a fast animal is blurred and scores 0.2-0.4. So a
+// candidate box only gets the low bar if pixels inside it changed recently.
 const MOVING_DISCOUNT = 0.5;
-const STILL_EXTRA = 0.15;
+const RECENT = 3; // seconds a box counts as "moved" after motion inside it
+const BOX_MOVED = 0.05; // share of a box's pixels that must have changed
+// A box with no motion inside needs a high score. A camera that starts with
+// the animal already in frame still catches it once it moves (or scores high).
+const CERTAIN_EXTRA = 0.35;
 
 // sensitivity: 0 = strict, 1 = keep anything that might be an animal.
 export function scanSettings(sensitivity, keepPeople) {
+  const base = 0.6 - 0.4 * sensitivity;
   return {
-    moving: (0.6 - 0.4 * sensitivity) * MOVING_DISCOUNT,
-    still: 0.6 - 0.4 * sensitivity + STILL_EXTRA,
+    moving: base * MOVING_DISCOUNT,
+    certain: Math.min(0.9, base + CERTAIN_EXTRA),
     motionFraction: 0.004 - 0.0035 * sensitivity,
     wanted: keepPeople ? ["animal", "person", "vehicle"] : ["animal"],
   };
+}
+
+// The bar a candidate box has to clear at time t.
+export function needed(box, t, settings, gate) {
+  if (gate.movedIn(box, t - RECENT) >= BOX_MOVED) return settings.moving;
+  return settings.certain;
 }
 
 // Returns times (seconds from the start of the video) of sampled frames that
@@ -52,15 +63,14 @@ export async function scanVideo(video, detector, settings, { onProgress = () => 
     if (!frame) continue;
 
     smallContext.drawImage(frame.canvas, 0, 0, SCAN_WIDTH, smallHeight);
-    const moved = gate.changed(smallContext.getImageData(0, 0, SCAN_WIDTH, smallHeight).data, SCAN_WIDTH, smallHeight);
+    const moved = gate.changed(smallContext.getImageData(0, 0, SCAN_WIDTH, smallHeight).data, SCAN_WIDTH, smallHeight, t);
 
     let hit;
     if (!detector) {
       hit = moved >= settings.motionFraction && moved <= GLOBAL_CHANGE;
     } else if (moved >= settings.motionFraction || sinceHit <= HOLD_SAMPLES || sample % HEARTBEAT_SAMPLES === 0) {
-      const scores = await detector.scores(frame.canvas);
-      const needed = moved >= settings.motionFraction ? settings.moving : settings.still;
-      hit = settings.wanted.some((category) => scores[category] >= needed);
+      const boxes = await detector.detections(frame.canvas, settings.moving);
+      hit = boxes.some((box) => settings.wanted.includes(box.category) && box.score >= needed(box, t, settings, gate));
     } else {
       hit = false;
     }

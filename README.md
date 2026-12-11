@@ -16,9 +16,12 @@ original files are not changed.
    camera-trap model: animal / person / vehicle) checks those frames. It also
    looks every two seconds regardless of motion, and keeps looking for a while
    after a sighting, so an animal standing still is not lost.
-4. Sightings become time ranges, padded (2 s before, 3 s after by default)
+4. A sighting whose box had motion inside it in the last 3 s needs only a weak
+   score (blurred, distant animals score low); one where nothing moved needs a
+   strong score, because stumps and branch stubs look like animals for minutes.
+5. Sightings become time ranges, padded (2 s before, 3 s after by default)
    and merged when less than 4 s apart.
-5. The ranges are cut out, re-encoded and joined into one MP4, in file-name order.
+6. The ranges are cut out, re-encoded and joined into one MP4, in file-name order.
 
 People and vehicles are dropped unless "Also keep people and vehicles" is ticked.
 
